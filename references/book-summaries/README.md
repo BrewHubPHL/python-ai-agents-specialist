@@ -1,6 +1,6 @@
 # Book summaries
 
-Agent skills generated from technical books via [book-to-skill](/Users/tom/.cursor/skills/book-to-skill/SKILL.md).
+Agent skills generated from technical books with `book-to-skill`, a local authoring skill that is not published.
 
 ## Available skills
 
