@@ -30,20 +30,26 @@ CMD ["/app/entrypoint.sh"]
 
 ```bash
 # entrypoint.sh
-# DOPPLER_WRAP=1 → doppler run -- gunicorn ...
+# DOPPLER_WRAP=1 → doppler run -- gunicorn -k uvicorn.workers.UvicornWorker main:app \
+#                     --workers 1 --threads 8 --timeout 120
 # APP_COMMAND for worker clones
 ```
 
-Secrets: `brewhub/prd_python` via Doppler at boot.
+Secrets: the Python tier's Doppler config, injected at boot.
+
+Keep `--workers 1`: the HMAC nonce replay cache is in-process memory, so extra workers would each hold their own cache (see `hmac-bridge.md`). Scale with threads, or move the cache to a shared store first.
 
 ## Health endpoints
 
-- `/health` or framework default — must pass through Access Service Auth for external monitors
-- Don't expose unauthenticated admin routes
+- Expose `GET /healthz` returning JSON with `ok: true` (monitors key on `ok`). Keep the unsigned set tiny: everything else on the origin is signature-required (see `hmac-bridge.md`).
+- External monitors reach it **through** the edge (CF Access service token → tunnel → container), so a dead tunnel or expired token pages like a dead container. Don't open an Access bypass for the probe.
+- Don't follow redirects in the probe: a `302` from Access is the login page (bad or missing token), so it is a failure, never "healthy".
+- Don't expose unauthenticated admin routes (ADK `/docs`, `/list-apps` and session CRUD stay behind HMAC).
 
 ## Observability
 
-- PostHog `capture_exception` on caught errors (mirror JS patterns)
+- Caught errors go to the error table that pages a human, not only to analytics. Register an outermost ASGI error sink for unhandled exceptions, and call the logger explicitly from worker `except` blocks.
+- PostHog is a secondary, best-effort mirror — never the only reporting path.
 - Structured log prefix `[CATEGORY][SUBCATEGORY]` for grep
 
 ## CORS

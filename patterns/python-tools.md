@@ -34,8 +34,8 @@ async def get_menu(
 
 | Client | Use |
 |--------|-----|
-| `get_anon_client()` | Reads under RLS |
-| `bearer_client(jwt)` | User-scoped reads/writes |
+| `get_anon_client()` | Reads under RLS (cached singleton — never mutate its auth) |
+| `bearer_client(jwt)` | User-scoped reads/writes (fresh client per call) |
 | `get_service_client()` | System writes — narrow, explicit |
 
 Resolve `user_id` from `bearer_client` context — **not** from tool args.
@@ -52,8 +52,10 @@ Resolve `user_id` from `bearer_client` context — **not** from tool args.
 ## Square idempotency
 
 ```python
-idempotency_key = sha256(f"{user_id}:{session_id}:{step_index}").hexdigest()
+idempotency_key = sha256(f"{user_id}:{session_id}:{step_index}".encode()).hexdigest()[:45]
 ```
+
+Square's payment endpoints reject idempotency keys longer than 45 characters, and a full sha256 hexdigest is 64 — always truncate. Use the 45-char form for every Square write. Prefer one shared helper for it; until it exists, derive the key inline at the call site.
 
 On Square 5xx: write `pending_orders`, return defer message — **webhook reconciles**, no inline retry loop.
 
