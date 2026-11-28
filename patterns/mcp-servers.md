@@ -33,8 +33,8 @@ async def loyalty_snapshot_tool() -> dict:
 
 ## Auth layers
 
-1. **HMAC** — `INTERNAL_AGENT_SHARED_SECRET`, 60s timestamp window (middleware)
-2. **Member JWT** — `X-BrewHub-Member-Jwt` header → context var; never tool arg
+1. **HMAC** — `INTERNAL_AGENT_SHARED_SECRET`, signature headers, default-deny origin, asymmetric freshness window + nonce replay cache (middleware). Full contract: [`hmac-bridge.md`](hmac-bridge.md)
+2. **Member JWT** — a member-JWT header (e.g. `X-Member-Jwt`) → context var; never tool arg
 3. **Cloudflare Access** — service token at edge (client sends `CF-Access-*`)
 
 ## Client (Next.js) pattern

@@ -12,11 +12,24 @@ from google.adk.cli.fast_api import get_fast_api_app
 app = get_fast_api_app(agents_dir=".")
 ```
 
-Every `workers/<name>/agent.py` exporting `root_agent` mounts at `app_name=<name>`.
+`get_fast_api_app` scans the **top level** of `agents_dir`: each immediate subfolder whose `agent.py` exports `root_agent` becomes an app named after that folder. Nested folders (`workers/ops/agent.py`) are **not** mounted as separate apps — reach them as `sub_agents` of a top-level `root_agent`, or point `agents_dir` at their parent.
+
+`/run` and `/run_sse` take the app and session in the **JSON body**, not the query string:
 
 ```
-POST /run_sse?app_name=ops   # HMAC-protected in production
+POST /run_sse        # HMAC-protected in production
+Content-Type: application/json
+
+{
+  "app_name": "workers",
+  "user_id": "user-1",
+  "session_id": "session-1",
+  "new_message": {"role": "user", "parts": [{"text": "ping"}]},
+  "streaming": true
+}
 ```
+
+Optional body fields include `state_delta`. ADK's request models also accept camelCase aliases (`appName`, `userId`, …); snake_case is the safer choice. Create the session first (`POST /apps/{app_name}/users/{user_id}/sessions`) unless the server runs with `auto_create_session`.
 
 ## Canonical agent file
 
@@ -57,13 +70,15 @@ All-Anthropic via LiteLLM + `CLAUDE_API_KEY`. Block direct Gemini SDK imports in
 
 ## Middleware stack (enforcement)
 
-- HMAC auth (`lib/hmac_auth.py`) — 60s freshness
+- HMAC auth (`lib/hmac_auth.py`) — default-deny, asymmetric freshness window, nonce replay cache; see [`hmac-bridge.md`](hmac-bridge.md)
 - Allergen request path (`lib/safety/request_path.py`)
 - Rate limit RPC before turn; `increment_api_usage` after
 
 ## ADK + MCP integration
 
-ADK agents can consume **external MCP servers** via `MCPToolset` (ADK docs). A common pattern: reach Supabase/Square directly in `lib/tools/` — reserve the MCP layer for **cross-runtime** bridges (Next.js → Python).
+ADK agents can consume **external MCP servers** via `McpToolset` (`from google.adk.tools.mcp_tool import McpToolset`). In ADK 2.x the old `MCPToolset` spelling survives only as a deprecated subclass that warns on use. A common pattern: reach Supabase/Square directly in `lib/tools/` — reserve the MCP layer for **cross-runtime** bridges (Next.js → Python).
+
+ADK 2 gotchas: use a plain `sqlite://` `SESSION_DB_URL` (an async driver URL needs `sqlalchemy[asyncio]`), and under Starlette's `TestClient` a signed `/run` answers `499` (client-disconnect semantics), not a real result.
 
 ## References
 

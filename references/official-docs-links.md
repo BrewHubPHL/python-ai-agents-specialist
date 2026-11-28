@@ -14,7 +14,7 @@
 | Topic | URL |
 |-------|-----|
 | Model Context Protocol | https://modelcontextprotocol.io/ |
-| MCP specification | https://spec.modelcontextprotocol.io/ |
+| MCP specification | https://modelcontextprotocol.io/specification/latest |
 
 ## Python stack
 

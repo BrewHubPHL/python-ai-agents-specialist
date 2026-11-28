@@ -29,9 +29,12 @@ async def scrubbing_text_stream(stream):
 
 ## Layer 3 — Post-response audit
 
-Every Layer-1 hit or scrub event writes `<agent>_safety_audit`:
+Every layer records its own event into **one** audit table, tagged with the layer that fired — a Layer-1 refusal, a Layer-2 scrub, and a Layer-3 post-response match each write a row:
 
-- `agent_name`, `user_id`, `model`, `tool_calls`, `matched_pattern`
+- `agent_name`, `layer` (`pre_llm` | `stream_scrub` | `post_response`), `matched_pattern`
+- optional: `user_id`, `model`, `tool_calls`, `input_text`, `raw_reply`
+
+The writer **never raises**: on a storage failure it logs at ERROR and returns `False`. The refusal or scrub has already happened, so an audit outage must not block it or surface to the user.
 
 SOC 2 evidence + forensics.
 
